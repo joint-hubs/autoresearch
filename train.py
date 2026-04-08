@@ -92,10 +92,7 @@ class ExperimentConfig:
 # Edit this block when you want to run a new experiment.
 # ---------------------------------------------------------------------------
 
-EXPERIMENT = ExperimentConfig(
-    description="enable SCE cleanup to remove noisy features",
-    use_cleanup=True,
-)
+EXPERIMENT = ExperimentConfig()
 
 
 @dataclass(frozen=True)
