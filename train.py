@@ -93,11 +93,10 @@ class ExperimentConfig:
 # ---------------------------------------------------------------------------
 
 EXPERIMENT = ExperimentConfig(
-    description="target_mean auto categorical detection, no interactions/fold_variance",
+    description="target_mean context variant - simpler target encoding",
     context_variant="target_mean",
     include_interactions=False,
     include_fold_variance=False,
-    categorical_mode="auto",
 )
 
 
