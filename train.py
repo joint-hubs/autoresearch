@@ -92,7 +92,11 @@ class ExperimentConfig:
 # Edit this block when you want to run a new experiment.
 # ---------------------------------------------------------------------------
 
-EXPERIMENT = ExperimentConfig()
+EXPERIMENT = ExperimentConfig(
+    description="disable interactions and fold variance to reduce noise",
+    include_interactions=False,
+    include_fold_variance=False,
+)
 
 
 @dataclass(frozen=True)
