@@ -93,10 +93,11 @@ class ExperimentConfig:
 # ---------------------------------------------------------------------------
 
 EXPERIMENT = ExperimentConfig(
-    description="target_mean context variant - simpler target encoding",
+    description="target_mean with 10 cross-fit folds for better estimates",
     context_variant="target_mean",
     include_interactions=False,
     include_fold_variance=False,
+    n_folds=10,
 )
 
 
