@@ -93,11 +93,10 @@ class ExperimentConfig:
 # ---------------------------------------------------------------------------
 
 EXPERIMENT = ExperimentConfig(
-    description="target_mean with min_group_size=20 for more reliable group stats",
+    description="target_mean context variant - simpler target encoding",
     context_variant="target_mean",
     include_interactions=False,
     include_fold_variance=False,
-    min_group_size=20,
 )
 
 
