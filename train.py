@@ -92,7 +92,12 @@ class ExperimentConfig:
 # Edit this block when you want to run a new experiment.
 # ---------------------------------------------------------------------------
 
-EXPERIMENT = ExperimentConfig()
+EXPERIMENT = ExperimentConfig(
+    description="target_mean context variant - simpler target encoding",
+    context_variant="target_mean",
+    include_interactions=False,
+    include_fold_variance=False,
+)
 
 
 @dataclass(frozen=True)
