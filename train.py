@@ -93,13 +93,13 @@ class ExperimentConfig:
 # ---------------------------------------------------------------------------
 
 EXPERIMENT = ExperimentConfig(
-    description="target_mean lightgbm tuned n_est=600 lr=0.03 num_leaves=31",
+    description="target_mean xgboost only, custom shallow with n_estimators=500 lr=0.02",
     context_variant="target_mean",
     include_interactions=False,
     include_fold_variance=False,
-    model_types=("lightgbm",),
-    model_type_presets={"lightgbm": ("default",)},
-    model_type_params={"lightgbm": {"n_estimators": 600, "learning_rate": 0.03, "num_leaves": 31}},
+    model_types=("xgboost",),
+    model_type_presets={"xgboost": ("shallow",)},
+    model_type_params={"xgboost": {"n_estimators": 500, "learning_rate": 0.02}},
 )
 
 
