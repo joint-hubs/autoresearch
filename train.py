@@ -92,10 +92,7 @@ class ExperimentConfig:
 # Edit this block when you want to run a new experiment.
 # ---------------------------------------------------------------------------
 
-EXPERIMENT = ExperimentConfig(
-    description="log target transform for skewed rental price distribution",
-    use_log_target=True,
-)
+EXPERIMENT = ExperimentConfig()
 
 
 @dataclass(frozen=True)
