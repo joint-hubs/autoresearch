@@ -93,9 +93,10 @@ class ExperimentConfig:
 # ---------------------------------------------------------------------------
 
 EXPERIMENT = ExperimentConfig(
-    description="target_mean context variant - simpler target encoding",
+    description="target_mean with pairwise interactions depth=1, no fold_variance",
     context_variant="target_mean",
-    include_interactions=False,
+    include_interactions=True,
+    max_interaction_depth=1,
     include_fold_variance=False,
 )
 
