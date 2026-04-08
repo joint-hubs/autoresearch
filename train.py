@@ -93,11 +93,10 @@ class ExperimentConfig:
 # ---------------------------------------------------------------------------
 
 EXPERIMENT = ExperimentConfig(
-    description="target_mean xgboost n_est=500 lr=0.02 + backoff depth",
+    description="target_mean xgboost only, custom shallow with n_estimators=500 lr=0.02",
     context_variant="target_mean",
     include_interactions=False,
     include_fold_variance=False,
-    add_backoff_depth=True,
     model_types=("xgboost",),
     model_type_presets={"xgboost": ("shallow",)},
     model_type_params={"xgboost": {"n_estimators": 500, "learning_rate": 0.02}},
