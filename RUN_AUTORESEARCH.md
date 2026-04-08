@@ -68,7 +68,7 @@ This gives you the starting score before the agent begins changing `train.py`.
 
 ```powershell
 uv run train.py > run.log 2>&1
-rg "^(selected_model_type|selected_model_preset|test_rmse|baseline_rmse|runtime_seconds):" run.log
+Select-String -Path run.log -Pattern '^(selected_model_type|selected_model_preset|test_rmse|baseline_rmse|runtime_seconds):' | ForEach-Object { $_.Line }
 git rev-parse --short HEAD
 ```
 
@@ -125,7 +125,7 @@ Each `candidate_result:` line is one backend/preset pair.
 Example extraction:
 
 ```powershell
-rg "^(selected_model_type|selected_model_preset|test_rmse|baseline_rmse|runtime_seconds|candidate_result):" run.log
+Select-String -Path run.log -Pattern '^(selected_model_type|selected_model_preset|test_rmse|baseline_rmse|runtime_seconds|candidate_result):' | ForEach-Object { $_.Line }
 ```
 
 ## How To Narrow Or Broaden The Search

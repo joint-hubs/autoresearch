@@ -88,8 +88,8 @@ peak_ram_mb:       428.5
 
 To extract the key lines from the log, use:
 
-```bash
-rg "^(test_rmse|baseline_rmse|runtime_seconds|peak_ram_mb):" run.log
+```powershell
+Select-String -Path run.log -Pattern '^(selected_model_type|selected_model_preset|test_rmse|baseline_rmse|runtime_seconds|peak_ram_mb|candidate_result):' | ForEach-Object { $_.Line }
 ```
 
 ## Logging results
@@ -127,7 +127,7 @@ Loop forever:
 2. Tune `train.py` with one experimental idea.
 3. Commit the change.
 4. Run the experiment: `uv run train.py > run.log 2>&1`.
-5. Read the result summary with `rg`.
+5. Read the result summary with `Select-String`.
 6. If the summary is missing, inspect the traceback from `run.log`, attempt a fix if it is simple, otherwise log `crash` and move on.
 7. Append the result to `results.tsv`.
 8. If `test_rmse` improved, keep the commit.

@@ -21,3 +21,8 @@ dev/
 
 # Results file
 results.tsv
+
+catboost_info/
+.venv/
+__pycache__/
+*.pyc
