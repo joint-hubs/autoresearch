@@ -23,22 +23,69 @@ from sce.io import get_dataset_info, load_dataset
 PROJECT_ROOT = Path(__file__).resolve().parent
 
 # ---------------------------------------------------------------------------
-# Fixed campaign constants (treat these as read-only during a run family)
+# Dataset campaign configs — one dict per dataset.
+# Switch campaigns by changing ACTIVE_CAMPAIGN below.
 # ---------------------------------------------------------------------------
 
-TIME_BUDGET = 90
-DATASET_NAME = "rental_poland_short"
-TARGET_COL = "price_PLN_per_night"
-NUMERIC_FEATURE_COLS = [
-    "capacity",
-    "host_rating",
-    "host_review_count",
-    "rating_cleanliness",
-    "review_count",
-]
-CATEGORICAL_FEATURE_COLS = ["city", "room_type", "property_type", "is_superhost"]
+CAMPAIGNS: dict[str, dict] = {
+    "rental_poland_short": {
+        "dataset_name": "rental_poland_short",
+        "target_col": "price_PLN_per_night",
+        "numeric_feature_cols": [
+            "capacity",
+            "host_rating",
+            "host_review_count",
+            "rating_cleanliness",
+            "review_count",
+        ],
+        "categorical_feature_cols": [
+            "city", "room_type", "property_type", "is_superhost",
+        ],
+        "test_size": 0.20,
+        "time_budget": 90,
+    },
+    "melbourne_housing": {
+        "dataset_name": "melbourne_housing",
+        "target_col": "Price",
+        "numeric_feature_cols": [
+            "Rooms",
+            "Distance",
+            "Bedroom2",
+            "Bathroom",
+            "Car",
+            "Landsize",
+            "BuildingArea",
+            "YearBuilt",
+            "Propertycount",
+            "month",
+            "year",
+        ],
+        "categorical_feature_cols": [
+            "Suburb",
+            "Type",
+            "Method",
+            "Regionname",
+            "CouncilArea",
+            "Postcode",
+        ],
+        "test_size": 0.20,
+        "time_budget": 120,
+    },
+}
+
+# ---------------------------------------------------------------------------
+# *** ACTIVE CAMPAIGN — change this one line to switch datasets ***
+# ---------------------------------------------------------------------------
+ACTIVE_CAMPAIGN = "melbourne_housing"
+
+_campaign = CAMPAIGNS[ACTIVE_CAMPAIGN]
+DATASET_NAME: str = _campaign["dataset_name"]
+TARGET_COL: str = _campaign["target_col"]
+NUMERIC_FEATURE_COLS: list[str] = _campaign["numeric_feature_cols"]
+CATEGORICAL_FEATURE_COLS: list[str] = _campaign["categorical_feature_cols"]
 FEATURE_COLUMNS = NUMERIC_FEATURE_COLS + CATEGORICAL_FEATURE_COLS
-TEST_SIZE = 0.20
+TEST_SIZE: float = _campaign["test_size"]
+TIME_BUDGET: int = _campaign["time_budget"]
 RANDOM_SEED = 42
 SAMPLE_ROWS: int | None = None
 
