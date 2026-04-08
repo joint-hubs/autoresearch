@@ -1,114 +1,141 @@
 # autoresearch
 
-This is an experiment to have the LLM do its own research.
+This repo now runs autonomous experiments for Statistical Context Engineering (SCE).
 
 ## Setup
 
 To set up a new experiment, work with the user to:
 
-1. **Agree on a run tag**: propose a tag based on today's date (e.g. `mar5`). The branch `autoresearch/<tag>` must not already exist — this is a fresh run.
-2. **Create the branch**: `git checkout -b autoresearch/<tag>` from current master.
-3. **Read the in-scope files**: The repo is small. Read these files for full context:
-   - `README.md` — repository context.
-   - `prepare.py` — fixed constants, data prep, tokenizer, dataloader, evaluation. Do not modify.
-   - `train.py` — the file you modify. Model architecture, optimizer, training loop.
-4. **Verify data exists**: Check that `~/.cache/autoresearch/` contains data shards and a tokenizer. If not, tell the human to run `uv run prepare.py`.
-5. **Initialize results.tsv**: Create `results.tsv` with just the header row. The baseline will be recorded after the first run.
-6. **Confirm and go**: Confirm setup looks good.
+1. Agree on a run tag based on today's date, for example `apr8`.
+2. Create a fresh branch: `git checkout -b autoresearch/<tag>`.
+3. Read the in-scope files:
+   - `README.md` for repo context.
+   - `prepare.py` for the fixed campaign definition. Treat it as read-only during a run family.
+   - `train.py` for the experiment configuration and execution flow. This is the file you modify.
+4. Ensure the sibling SCE repo exists at `../sce` and install dependencies with `uv sync`.
+5. Verify setup with `uv run prepare.py`.
+6. Initialize `results.tsv` with this header row if it does not exist:
+
+```
+commit	test_rmse	baseline_rmse	runtime_s	status	description
+```
+
+7. Confirm setup looks good.
 
 Once you get confirmation, kick off the experimentation.
 
 ## Experimentation
 
-Each experiment runs on a single GPU. The training script runs for a **fixed time budget of 5 minutes** (wall clock training time, excluding startup/compilation). You launch it simply as: `uv run train.py`.
+Each experiment is a single SCE run on CPU. One run may evaluate multiple model backends and multiple presets per backend. The script has a fixed soft time budget of 90 seconds and prints the held-out test metric for the best model/preset combination at the end.
 
-**What you CAN do:**
-- Modify `train.py` — this is the only file you edit. Everything is fair game: model architecture, optimizer, hyperparameters, training loop, batch size, model size, etc.
+Launch each run as:
 
-**What you CANNOT do:**
-- Modify `prepare.py`. It is read-only. It contains the fixed evaluation, data loading, tokenizer, and training constants (time budget, sequence length, etc).
-- Install new packages or add dependencies. You can only use what's already in `pyproject.toml`.
-- Modify the evaluation harness. The `evaluate_bpb` function in `prepare.py` is the ground truth metric.
+```bash
+uv run train.py
+```
 
-**The goal is simple: get the lowest val_bpb.** Since the time budget is fixed, you don't need to worry about training time — it's always 5 minutes. Everything is fair game: change the architecture, the optimizer, the hyperparameters, the batch size, the model size. The only constraint is that the code runs without crashing and finishes within the time budget.
+## What you CAN do
 
-**VRAM** is a soft constraint. Some increase is acceptable for meaningful val_bpb gains, but it should not blow up dramatically.
+- Modify `train.py`.
+- Change SCE aggregation methods, interaction settings, cleanup rules, categorical grouping mode, model backends, model presets, and model hyperparameters.
+- Use any model backend already supported by the local SCE package.
 
-**Simplicity criterion**: All else being equal, simpler is better. A small improvement that adds ugly complexity is not worth it. Conversely, removing something and getting equal or better results is a great outcome — that's a simplification win. When evaluating whether to keep a change, weigh the complexity cost against the improvement magnitude. A 0.001 val_bpb improvement that adds 20 lines of hacky code? Probably not worth it. A 0.001 val_bpb improvement from deleting code? Definitely keep. An improvement of ~0 but much simpler code? Keep.
+## What you CANNOT do during a run family
 
-**The first run**: Your very first run should always be to establish the baseline, so you will run the training script as is.
+- Do not modify `prepare.py` once the campaign has started. It defines the fixed dataset, split, encoding, and evaluation harness.
+- Do not change the metric. The primary score is `test_rmse`, lower is better.
+- Do not add new dependencies unless the human explicitly asks for a broader repo change.
+
+If you want to switch datasets later, start a new branch and deliberately change `prepare.py` before beginning a new experiment family.
+
+## Goal
+
+Minimize `test_rmse` on the fixed holdout split while keeping the experiment simple and robust.
+
+Secondary metrics are useful for context:
+
+- `baseline_rmse`: the same downstream model on the raw encoded features without SCE.
+- `test_r2`: held-out $R^2$.
+- `runtime_seconds`: total runtime for the experiment.
+- `peak_ram_mb`: peak or current process memory, depending on platform support.
+
+All else equal, prefer simpler changes over fragile ones.
 
 ## Output format
 
-Once the script finishes it prints a summary like this:
+At the end of a successful run, `train.py` prints a summary like this:
 
 ```
 ---
-val_bpb:          0.997900
-training_seconds: 300.1
-total_seconds:    325.9
-peak_vram_mb:     45060.2
-mfu_percent:      39.80
-total_tokens_M:   499.6
-num_steps:        953
-num_params_M:     50.3
-depth:            8
+dataset:           rental_poland_short
+target_col:        price_PLN_per_night
+searched_model_types: xgboost,lightgbm,catboost
+requested_model_presets: all
+selected_model_type: xgboost
+selected_model_preset: shallow
+categorical_mode:  manual
+context_variant:   sce
+test_rmse:         22541.123456
+test_r2:           0.712345
+baseline_rmse:     27368.987654
+baseline_r2:       0.601234
+rmse_delta_pct:    17.63
+runtime_seconds:   11.7
+peak_ram_mb:       428.5
 ```
 
-Note that the script is configured to always stop after 5 minutes, so depending on the computing platform of this computer the numbers might look different. You can extract the key metric from the log file:
+`test_rmse`, `test_r2`, `baseline_rmse`, and `baseline_r2` correspond to the selected best model/preset combination. Additional `candidate_result:` lines list the full sweep.
 
-```
-grep "^val_bpb:" run.log
+To extract the key lines from the log, use:
+
+```bash
+rg "^(test_rmse|baseline_rmse|runtime_seconds|peak_ram_mb):" run.log
 ```
 
 ## Logging results
 
-When an experiment is done, log it to `results.tsv` (tab-separated, NOT comma-separated — commas break in descriptions).
+Append each experiment to `results.tsv` as tab-separated values.
 
-The TSV has a header row and 5 columns:
+Columns:
 
-```
-commit	val_bpb	memory_gb	status	description
-```
-
-1. git commit hash (short, 7 chars)
-2. val_bpb achieved (e.g. 1.234567) — use 0.000000 for crashes
-3. peak memory in GB, round to .1f (e.g. 12.3 — divide peak_vram_mb by 1024) — use 0.0 for crashes
-4. status: `keep`, `discard`, or `crash`
-5. short text description of what this experiment tried
+1. short git commit hash
+2. `test_rmse`
+3. `baseline_rmse`
+4. `runtime_seconds`
+5. `status`: `keep`, `discard`, or `crash`
+6. short description of the change
 
 Example:
 
 ```
-commit	val_bpb	memory_gb	status	description
-a1b2c3d	0.997900	44.0	keep	baseline
-b2c3d4e	0.993200	44.2	keep	increase LR to 0.04
-c3d4e5f	1.005000	44.0	discard	switch to GeLU activation
-d4e5f6g	0.000000	0.0	crash	double model width (OOM)
+commit	test_rmse	baseline_rmse	runtime_s	status	description
+a1b2c3d	22541.123456	27368.987654	11.7	keep	baseline xgboost with default SCE config
+b2c3d4e	22100.552301	27368.987654	12.4	keep	enable cleanup and lower min_group_size to 3
+c3d4e5f	22790.008100	27368.987654	10.9	discard	disable interactions
+d4e5f6g	0.000000	0.000000	0.0	crash	switch to unsupported model params
 ```
 
-## The experiment loop
+Do not commit `results.tsv`.
 
-The experiment runs on a dedicated branch (e.g. `autoresearch/mar5` or `autoresearch/mar5-gpu0`).
+## Experiment loop
 
-LOOP FOREVER:
+The experiment runs on a dedicated branch such as `autoresearch/apr8`.
 
-1. Look at the git state: the current branch/commit we're on
-2. Tune `train.py` with an experimental idea by directly hacking the code.
-3. git commit
-4. Run the experiment: `uv run train.py > run.log 2>&1` (redirect everything — do NOT use tee or let output flood your context)
-5. Read out the results: `grep "^val_bpb:\|^peak_vram_mb:" run.log`
-6. If the grep output is empty, the run crashed. Run `tail -n 50 run.log` to read the Python stack trace and attempt a fix. If you can't get things to work after more than a few attempts, give up.
-7. Record the results in the tsv (NOTE: do not commit the results.tsv file, leave it untracked by git)
-8. If val_bpb improved (lower), you "advance" the branch, keeping the git commit
-9. If val_bpb is equal or worse, you git reset back to where you started
+Loop forever:
 
-The idea is that you are a completely autonomous researcher trying things out. If they work, keep. If they don't, discard. And you're advancing the branch so that you can iterate. If you feel like you're getting stuck in some way, you can rewind but you should probably do this very very sparingly (if ever).
+1. Check the current branch and commit.
+2. Tune `train.py` with one experimental idea.
+3. Commit the change.
+4. Run the experiment: `uv run train.py > run.log 2>&1`.
+5. Read the result summary with `rg`.
+6. If the summary is missing, inspect the traceback from `run.log`, attempt a fix if it is simple, otherwise log `crash` and move on.
+7. Append the result to `results.tsv`.
+8. If `test_rmse` improved, keep the commit.
+9. If `test_rmse` is equal or worse, revert to the previous commit.
 
-**Timeout**: Each experiment should take ~5 minutes total (+ a few seconds for startup and eval overhead). If a run exceeds 10 minutes, kill it and treat it as a failure (discard and revert).
+Timeout policy:
 
-**Crashes**: If a run crashes (OOM, or a bug, or etc.), use your judgment: If it's something dumb and easy to fix (e.g. a typo, a missing import), fix it and re-run. If the idea itself is fundamentally broken, just skip it, log "crash" as the status in the tsv, and move on.
+- Runs should usually finish well under 90 seconds.
+- If a run is clearly hung or exceeds about 3 minutes total, kill it and treat it as a crash.
 
-**NEVER STOP**: Once the experiment loop has begun (after the initial setup), do NOT pause to ask the human if you should continue. Do NOT ask "should I keep going?" or "is this a good stopping point?". The human might be asleep, or gone from a computer and expects you to continue working *indefinitely* until you are manually stopped. You are autonomous. If you run out of ideas, think harder — read papers referenced in the code, re-read the in-scope files for new angles, try combining previous near-misses, try more radical architectural changes. The loop runs until the human interrupts you, period.
-
-As an example use case, a user might leave you running while they sleep. If each experiment takes you ~5 minutes then you can run approx 12/hour, for a total of about 100 over the duration of the average human sleep. The user then wakes up to experimental results, all completed by you while they slept!
+Never stop on your own once the loop has started. Keep exploring new SCE configurations, model presets, aggregation subsets, cleanup rules, and categorical grouping strategies until the human interrupts you.
