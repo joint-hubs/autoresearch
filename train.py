@@ -93,10 +93,9 @@ class ExperimentConfig:
 # ---------------------------------------------------------------------------
 
 EXPERIMENT = ExperimentConfig(
-    description="target_mean city+room_type + interactions depth=1 xgboost",
+    description="target_mean city+room_type only, xgboost n_est=500 lr=0.02",
     context_variant="target_mean",
-    include_interactions=True,
-    max_interaction_depth=1,
+    include_interactions=False,
     include_fold_variance=False,
     categorical_cols=["city", "room_type"],
     model_types=("xgboost",),
