@@ -93,8 +93,8 @@ class ExperimentConfig:
 # ---------------------------------------------------------------------------
 
 EXPERIMENT = ExperimentConfig(
-    description="target_mean context variant - simpler target encoding",
-    context_variant="target_mean",
+    description="hierarchical_mean_count variant, no interactions/fold_variance",
+    context_variant="hierarchical_mean_count",
     include_interactions=False,
     include_fold_variance=False,
 )
