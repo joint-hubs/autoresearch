@@ -1,34 +1,37 @@
 # autoresearch
 
-Autonomous experiment loop for Statistical Context Engineering (SCE).
+Autonomous and batch experiment harness for Statistical Context Engineering (SCE).
 
-This repo keeps the structure of the original `autoresearch` idea, but swaps the GPU LLM training workload for a CPU-friendly SCE feature-engineering workload. Instead of editing transformer code and training for five minutes, an agent edits a single experiment file, runs one downstream regression experiment, checks the held-out metric, and keeps or discards the change.
+This repo keeps the lightweight single-run autoresearch loop, but now also supports larger comparison programs with a persistent results database. The intent is to let you iterate quickly on one campaign and, when needed, scale out to a structured experiment registry across datasets, models, baselines, and configuration families.
 
-## Why this use case fits
+## What it does
 
-SCE is a strong fit for autonomous experimentation:
-
-- No large GPU requirement.
-- A clear fixed metric on a held-out split.
-- A large search space across aggregation methods, interactions, cleanup rules, model backends, and hyperparameters.
-- Short runtimes, so you can run many experiments on a laptop.
+- Runs one fixed campaign through `train.py` for the classic keep-or-discard loop.
+- Runs curated multi-dataset comparison matrices through `run_matrix.py`.
+- Persists run-level, candidate-level, and feature-level metadata into SQLite.
+- Exports rollup CSV and Markdown summaries through `summarize_registry.py`.
 
 ## Repo layout
 
-- `prepare.py` defines the fixed campaign: dataset, target, split, feature encoding, and evaluation helpers.
-- `train.py` is the only file the agent should modify during an experiment campaign, and it can sweep multiple model backends plus multiple presets per backend in a single run.
+- `prepare.py` defines dataset campaigns, split rules, and evaluation helpers.
+- `train.py` runs one campaign and writes its result to the registry by default.
+- `run_matrix.py` expands curated comparison families across multiple campaigns.
+- `experiment_runner.py` holds the reusable execution logic.
+- `experiment_registry.py` manages the SQLite-backed results database.
+- `experiment_encoding.py` keeps encoded-feature lineage and summary statistics.
+- `summarize_registry.py` generates comparison-friendly exports from the database.
 - `program.md` contains the autonomous research instructions.
 - `pyproject.toml` points `uv` at the sibling SCE repo in `../sce`.
 
-## Default campaign
+## Current default campaign
 
-- Dataset: `rental_poland_short`
-- Target: `price_PLN_per_night`
-- Primary metric: `test_rmse` (lower is better)
+- Campaign: `melbourne_housing`
+- Dataset: `melbourne_housing`
+- Target: `Price`
+- Primary metric: `test_rmse`
 - Secondary metrics: `test_r2`, `baseline_rmse`, `runtime_seconds`, `peak_ram_mb`
-- Time budget: 90 seconds
 
-The default dataset is bundled with the local SCE repo, so you can run this on CPU-only hardware.
+The active campaign is controlled in `prepare.py`. Keep it fixed while an autonomous loop is running so comparisons remain meaningful.
 
 ## Quick start
 
@@ -46,27 +49,89 @@ uv run prepare.py
 uv run train.py
 ```
 
-## Changing the campaign later
+That will:
 
-If you want to run a different dataset later, change the fixed constants in `prepare.py` on a fresh branch before starting a new experiment family. Keep `prepare.py` fixed while a campaign is running so results remain comparable.
+- load the active campaign
+- run the model-and-preset sweep for that campaign
+- print a concise run summary
+- write a JSON artifact under `results/runs/`
+- append run, candidate, and feature-impact rows to `results/experiment_registry.sqlite`
 
-If you want to broaden the model search later, `train.py` already supports any backend exposed by the local SCE package:
+## Building a larger comparison database
 
-- `xgboost`
-- `lightgbm`
-- `catboost`
-- `ridge`
-- `random_forest`
-- `extra_trees`
-- `gradient_boosting`
+Use the curated matrix runner when you want broad comparisons instead of one-off experiments.
+
+Show the planned matrix first:
+
+```bash
+uv run run_matrix.py --show-plan
+```
+
+Run selected comparison families:
+
+```bash
+uv run run_matrix.py \
+  --comparison context_variants \
+  --comparison context_controls \
+  --comparison categorical_modes
+```
+
+Limit the matrix to specific campaigns if needed:
+
+```bash
+uv run run_matrix.py --campaign melbourne_housing --campaign rental_poland_short
+```
+
+The matrix runner stores:
+
+- one row per experiment run
+- one row per evaluated model candidate
+- one row per feature impact entry for baseline and SCE feature spaces
+
+## Registry outputs
+
+The SQLite registry lives at:
+
+- `results/experiment_registry.sqlite`
+
+Per-run JSON summaries live at:
+
+- `results/runs/`
+
+To export rollups for later comparison analysis:
+
+```bash
+uv run summarize_registry.py
+```
+
+This writes outputs under `results/analysis/`, including:
+
+- `run_leaderboard.csv`
+- `best_runs_by_dataset.csv`
+- `comparison_summary.csv`
+- `candidate_leaderboard.csv`
+- `top_context_features.csv`
+- `summary.md`
+
+## What gets traced
+
+Each run now captures more than the headline metric:
+
+- config hash and git SHA
+- campaign and dataset metadata
+- selected model and all evaluated candidate models
+- baseline and SCE runtime per candidate
+- encoded feature lineage back to source columns
+- feature importance for baseline and SCE feature spaces
+- top context features for the winning candidate
 
 ## Experiment philosophy
 
-Keep changes small and comparable. A good autonomous loop here is:
+For the classic autoresearch loop, keep changes small and comparable:
 
 1. change one idea in `train.py`
 2. run `uv run train.py`
 3. compare the best `test_rmse` reported for the model-and-preset sweep
 4. keep or discard
 
-One run can evaluate multiple model backends and multiple presets per backend. By default, the runner sweeps `xgboost`, `lightgbm`, and `catboost` with `model_presets=("all",)` and reports the best model/preset combination as the main experiment score.
+For wider benchmarking, use `run_matrix.py` instead of turning one `train.py` run into an unstructured mega-sweep.

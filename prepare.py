@@ -90,6 +90,14 @@ RANDOM_SEED = 42
 SAMPLE_ROWS: int | None = None
 
 
+def get_campaign_config(campaign_name: str | None = None) -> dict:
+    resolved_name = campaign_name or ACTIVE_CAMPAIGN
+    if resolved_name not in CAMPAIGNS:
+        available = ", ".join(sorted(CAMPAIGNS))
+        raise ValueError(f"Unknown campaign '{resolved_name}'. Available campaigns: {available}")
+    return CAMPAIGNS[resolved_name]
+
+
 @dataclass(frozen=True)
 class DatasetBundle:
     dataset_name: str
@@ -151,20 +159,40 @@ def infer_numeric_columns(df: pd.DataFrame, target_col: str) -> list[str]:
 
 
 def load_experiment_dataset(sample_rows: int | None = SAMPLE_ROWS) -> DatasetBundle:
-    df = load_dataset(DATASET_NAME)
-    df = _clean_dataset(df, TARGET_COL)
+    return load_campaign_dataset(ACTIVE_CAMPAIGN, sample_rows=sample_rows)
+
+
+def load_campaign_dataset(
+    campaign_name: str,
+    sample_rows: int | None = SAMPLE_ROWS,
+) -> DatasetBundle:
+    campaign = get_campaign_config(campaign_name)
+    dataset_name = campaign["dataset_name"]
+    target_col = campaign["target_col"]
+    feature_columns = campaign["numeric_feature_cols"] + campaign["categorical_feature_cols"]
+
+    global FEATURE_COLUMNS
+    previous_feature_columns = FEATURE_COLUMNS
+    FEATURE_COLUMNS = feature_columns
+
+    try:
+        df = load_dataset(dataset_name)
+        df = _clean_dataset(df, target_col)
+    finally:
+        FEATURE_COLUMNS = previous_feature_columns
+
     df = _sample_dataset(df, sample_rows)
 
     train_df, test_df = train_test_split(
         df,
-        test_size=TEST_SIZE,
+        test_size=campaign["test_size"],
         random_state=RANDOM_SEED,
         shuffle=True,
     )
 
     return DatasetBundle(
-        dataset_name=DATASET_NAME,
-        target_col=TARGET_COL,
+        dataset_name=dataset_name,
+        target_col=target_col,
         train_df=train_df.reset_index(drop=True),
         test_df=test_df.reset_index(drop=True),
     )
