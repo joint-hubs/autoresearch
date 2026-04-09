@@ -144,25 +144,22 @@ c3d4e5f	384000.008100	367145.112233	28.9	discard	enable cleanup
 d4e5f6g	0.000000	0.000000	0.0	crash	unsupported model parameter combination
 ```
 
-Do not commit `results.tsv`.
-
 Note: this fork also writes richer metadata to a SQLite registry automatically when `train.py` runs, but `results.tsv` remains the simplest ledger for the autonomous branch loop.
 
 ## The experiment loop
 
-The experiment runs on a dedicated branch such as `autoresearch/apr9`.
+The experiment runs on a dedicated branch such as `autoresearch/stat-context-accuracy`.
 
 Loop forever:
 
-1. Check the current branch and commit.
-2. Tune `train.py` with one experimental idea.
+1. Check the current branch and commit. Review all commits pushed to the current branch. 
+2. Check last decision and based on this remove or keep last change then tune `train.py` with additional experimental idea.
 3. Commit the change.
 4. Run the experiment: `uv run train.py > run.log 2>&1`.
 5. Read the result summary with `Select-String`.
 6. If the summary is missing, inspect the traceback from `run.log`, attempt a fix if it is simple, otherwise log `crash` and move on.
 7. Append the result to `results.tsv`.
-8. If `test_rmse` improved, keep the commit.
-9. If `test_rmse` is equal or worse, revert to the previous commit.
+8. Commit with message change descritpion and evaluation results, also decide whether to keep the change, message commit the decision, push the changes.
 
 Timeout policy:
 
